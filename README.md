@@ -59,4 +59,5 @@ effect on the website.
 
 The [documentation](tinfoil_cache/DOCS.md) explains the options, the log and what to do when something does not work.
 
-This is not a project of Tinfoil or Nintendo. [MIT license](LICENSE).
+This is not a project of Tinfoil or Nintendo. The heart in the icon is the sign of Tinfoil and belongs to its makers.
+[MIT license](LICENSE).
