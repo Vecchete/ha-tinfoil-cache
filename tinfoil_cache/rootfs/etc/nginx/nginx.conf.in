@@ -1,0 +1,78 @@
+# The web server of Local Tinfoil Cache. run.sh writes the DNS servers from the options into it.
+user nginx;
+worker_processes 1;
+pid /run/nginx.pid;
+error_log /dev/stderr warn;
+
+events {
+    worker_connections 512;
+}
+
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    server_tokens off;
+    sendfile on;
+    tcp_nopush on;
+    keepalive_timeout 60s;
+    absolute_redirect off;
+    client_max_body_size 1k;
+
+    # Never the DNS server that sends the consoles here: the app would ask itself.
+    resolver @DNS_SERVERS@ valid=5m ipv6=off;
+    resolver_timeout 5s;
+
+    # Behind another web server on the same Home Assistant the log still shows the console's address.
+    set_real_ip_from 172.30.32.0/23;
+    real_ip_header X-Forwarded-For;
+
+    # Only a picture is kept. Some public networks and block pages answer with a page and status 200.
+    # An empty name means that nothing is kept. nginx itself drops what did not arrive whole.
+    map "$request_method $upstream_http_content_type" $kept_as {
+        default "";
+        "~*^GET image/" /data/pictures$uri;
+    }
+
+    map $upstream_status $source {
+        default "from Tinfoil";
+        "" "from the cache";
+    }
+    log_format picture '$time_iso8601 $remote_addr $request_uri $status $source';
+
+    server {
+        listen 8080 default_server;
+        root /data/pictures;
+        access_log /dev/stdout picture;
+
+        # The app's own question came back to it.
+        if ($http_x_local_tinfoil_cache) {
+            return 508 "Local Tinfoil Cache asked itself. Set dns_servers to DNS servers that know the real address of img.tinfoil.io.\n";
+        }
+
+        location = /health {
+            access_log off;
+            default_type text/plain;
+            return 200 "ok\n";
+        }
+
+        # TITLE/128/128/icon.jpg, TITLE/1280/720/hero.jpg, TITLE/1280/720/ss-0.jpg
+        location ~ "^/[0-9A-Fa-f]{16}/[0-9]+/[0-9]+/[a-z0-9-]+\.(?:jpe?g|png|webp)$" {
+            try_files $uri @tinfoil;
+        }
+
+        # Everything else goes to Tinfoil's server as it is. The map above would keep a picture here too, so it's off.
+        location / {
+            set $tinfoil img.tinfoil.io;
+            include /etc/nginx/tinfoil.conf;
+        }
+
+        location @tinfoil {
+            set $tinfoil img.tinfoil.io;
+            include /etc/nginx/tinfoil.conf;
+            proxy_store $kept_as;
+            proxy_store_access user:rw group:r all:r;
+            # The picture is fetched to the end, also when the console does not wait for it.
+            proxy_ignore_client_abort on;
+        }
+    }
+}

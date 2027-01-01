@@ -1,0 +1,32 @@
+name: Local Tinfoil Cache
+version: "1.0.0"
+slug: tinfoil_cache
+description: Keeps the icons, banners and screenshots of Tinfoil at home, so they come back when an update empties them.
+url: https://github.com/Vecchete/ha-tinfoil-cache
+image: ghcr.io/vecchete/tinfoil-cache
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: services
+boot: auto
+watchdog: http://[HOST]:[PORT:8080]/health
+
+# Tinfoil asks img.tinfoil.io over plain HTTP, so this has to be port 80 unless another web server passes it on.
+ports:
+  8080/tcp: 80
+
+# Every picture can be fetched again, and they can be many GB. So no backup holds them.
+backup_exclude:
+  - pictures
+  - incoming
+
+options:
+  dns_servers:
+    - 1.1.1.1
+    - 9.9.9.9
+
+# An IPv4 address, or an IPv6 address in square brackets. Both may have a port.
+schema:
+  dns_servers:
+    - match(^(\d{1,3}(\.\d{1,3}){3}|\[[0-9a-fA-F:]+\])(:\d{1,5})?$)

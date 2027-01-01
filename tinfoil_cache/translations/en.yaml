@@ -1,0 +1,6 @@
+configuration:
+  dns_servers:
+    name: "DNS servers"
+    description: "The DNS servers the app asks for the real address of img.tinfoil.io. Don't put the DNS server of your home here, because it sends img.tinfoil.io to this app."
+network:
+  8080/tcp: "Where Tinfoil asks for its pictures. Tinfoil always uses port 80, so only change it when another web server passes the requests on."
