@@ -1,5 +1,5 @@
 name: Local Tinfoil Cache
-version: "1.0.0"
+version: "1.0.1"
 slug: tinfoil_cache
 description: Keeps the icons, banners and screenshots of Tinfoil at home, so they come back when an update empties them.
 url: https://github.com/Vecchete/ha-tinfoil-cache

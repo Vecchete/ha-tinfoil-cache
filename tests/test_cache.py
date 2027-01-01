@@ -93,14 +93,14 @@ def start(image, network):
     """Starts the app. The DNS server of a Docker network knows the pretend server by its real name."""
     made = []
 
-    def make(dns=("127.0.0.11",), volume=None, options=None):
+    def make(dns=("127.0.0.11",), volume=None, options=None, more=()):
         volume = volume or f"{network}-data-{len(made)}"
         name = f"{network}-app-{len(made)}"
         made.append((name, volume))
         docker("volume", "create", volume)
         text = json.dumps({"dns_servers": list(dns)} if options is None else options)
         docker("run", "--rm", "-i", "-v", f"{volume}:/data", "--entrypoint", "sh", image, "-c", "cat > /data/options.json", input=text)
-        docker("run", "-d", "--name", name, "--network", network, "-p", "127.0.0.1::8080", "-v", f"{volume}:/data", image)
+        docker("run", "-d", "--name", name, "--network", network, "-p", "127.0.0.1::8080", "-v", f"{volume}:/data", *more, image)
         box = Box(name, 8080).wait("/health")
         box.volume = volume
         return box
@@ -243,6 +243,10 @@ def test_pictures_copied_in_by_hand(start, tinfoil):
     assert tinfoil.questions() == []
     docker("restart", "-t", "2", app.name)
     app = Box(app.name, 8080).wait("/health")
+    for _ in range(50):  # nginx gets the folders in the background
+        if not app.run("find", "/data/pictures", "!", "-user", "nginx"):
+            break
+        time.sleep(0.2)
     banner = "/0100000000001000/1280/720/hero.jpg"
     assert app.ask(banner) == app.ask(banner) == (200, PICTURE)
     assert len(tinfoil.questions()) == 1
@@ -258,6 +262,12 @@ def test_the_log_says_where_a_picture_came_from(start, tinfoil):
     assert lines[0].endswith(f"{path} 200 from Tinfoil")
     assert lines[1].endswith(f"{path} 200 from the cache")
     assert "/health" not in docker("logs", app.name)
+
+
+def test_the_log_has_the_time_of_the_home(start, tinfoil):
+    app, path = start(more=("-e", "TZ=Asia/Kolkata")), ICON.format("0100000000001000")
+    app.ask(path)
+    assert [x for x in docker("logs", app.name).splitlines() if path in x][0].split()[0].endswith("+05:30")
 
 
 def test_leftovers_of_a_stop_are_gone(start, tinfoil):
